@@ -25,7 +25,7 @@ class Population():
             current_network = Network(bits_per_operand, signed, layer_sizes, net_id)
             self.networks.append(current_network)
 
-    def evolve(self, _generations: int, test_data: list, print_results: bool = True):
+    def evolve(self, _generations: int, test_data: list, mutation_chance, mutation_rate, print_results: bool = True):
 
         #gen_start = 0
         #gen_delta = int(generations/self.population_size)
@@ -71,7 +71,7 @@ class Population():
                 
                 for rank in range(child_min, child_max):
                     net_id = fitness_data[rank][1]
-                    (self.networks[net_id].inherit(elite))
+                    (self.networks[net_id].inherit(elite, mutation_chance, mutation_rate))
 
                 current_elite_rank += 1
             print("\n----------\n" * print_results)
@@ -129,10 +129,23 @@ class Network():
         layer_output = (np.array(layer_output)) + (np.array(layer.node_biases))
         layer_output = np.array(layer_output)
 
+        """
+        !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!  NOTICE  !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
+        
+        I AM COMING BACK 14 MONTHS LATER AND HAVE REALISED I SHOULD USE THE ACTIVASION FUNCTION ON ALL LAYERS
+        
         if layer.type == "output":
-            return vectorised_rounded_sigmoid(layer_output) #final_activation_function(layer_output)
+            return final_activation_function(layer_output)
 
-        return vectorised_sigmoid(layer_output) #activation_function(layer_output)
+        return activation_function(layer_output)
+        """
+
+        # Return after the 14 month change
+        if layer.type == "output":
+            return final_activation_function(layer_output)
+
+        return activation_function(layer_output)
+
 
     def test_fitness(self, test_data: list):
         
@@ -147,7 +160,7 @@ class Network():
             for layer in self.layers:
                 
                 if layer.type != "input":
-                    current_inputs = self.find_layer_output(layer, current_inputs, vectorised_sigmoid, vectorised_rounded_sigmoid)
+                    current_inputs = self.find_layer_output(layer, current_inputs, vectorised_rounded_sigmoid, vectorised_rounded_sigmoid)
 
             output_guess = current_inputs
 
@@ -160,11 +173,11 @@ class Network():
         self.acc = self.acc / len(test_data)
         self.weighted_bit_frequency = (100 * self.bit_percentage/(2* num_of_output_bits))
 
-        self.fitness = np.sum(self.weighted_bit_frequency) + (50 * self.acc)
+        self.fitness  = (0.3 * np.sum(self.weighted_bit_frequency)) + (85 * self.acc) # = np.sum(self.weighted_bit_frequency) + (50 * self.acc)
 
         return (float(self.fitness), self.id)
 
-    def inherit(self, other):
+    def inherit(self, other, mutation_chance, mutation_rate):
 
         layer_amount = len(self.layers)
 
@@ -181,10 +194,10 @@ class Network():
                     #print(f"\nStart{current_layer.node_weights}\n")
                     for w in range(input_amount):
                         current_layer.node_weights[n][w] = mutate(other.layers[layer].node_weights[n][w],
-                                                    0.95, 1)# Change to self.
+                                                    chance = mutation_chance, strength = mutation_rate)# Change to self.
                         
                         current_layer.node_biases[n] = mutate(other.layers[layer].node_biases[n],
-                                                            0.95, 1)
+                                                            chance  = 0.85, strength = 0.10)
 
                 #print(f"\nEnd{current_layer.node_weights}\n")  
                 #self.layers[layer].node_weights = current_layer.node_weights
@@ -230,10 +243,12 @@ def main():
     generations: int = tk.IntVar()
     population_size: int = tk.IntVar()
     elites_chance: float = tk.DoubleVar()
-#    mutation_chance: float = tk.DoubleVar() Currently redundant as mutation model doesn't allow for enough variation to let lower m_rates thrive
+    mutation_chance: float = tk.DoubleVar() # (No longer) Currently redundant as mutation model doesn't (not) allow for enough variation to let lower m_rates thrive
+    mutation_rate: float = tk.DoubleVar()
+    layers_sizes: str = tk.StringVar()
     num_of_tests: int = tk.IntVar()
 
-#####################################################################################################################
+    #####################################################################################################################
     header  = tk.Label(master = window, text = "Enter Neural Network Population Parameters", font = "Calibri 42 bold")
 
     # Create Input Frame
@@ -243,26 +258,58 @@ def main():
     label_gens, entry_gens = setup_input_field("Generations (int)", "calibri 20 bold", input_frame, generations)
     
     label_pop, entry_pop = setup_input_field("Population Size (int)", "calibri 20 bold", input_frame, population_size)
-    
+
     label_bits, entry_bits = setup_input_field("Bits Per Operand (int):", "calibri 20 bold", input_frame, bits_per_operand)
 
     label_tests, entry_tests = setup_input_field("Test Size (int)", "calibri 20 bold", input_frame, num_of_tests)
 
-    label_elite_chance, entry_elite_chance = setup_input_field("Elite Percentage (float 0.0-1.0)", "calibri 20 bold", input_frame, elites_chance)
+    label_layers, entry_layers = setup_input_field("Hidden Layers Sizes (int list, e.g. '16, 8')", "calibri 20 bold", input_frame, layers_sizes)
+
+    label_mutate_chance, entry_mutate_chance = setup_input_field("Mutation Chance (float 0.00 - 1.00)", "calibri 20 bold", input_frame, mutation_chance)
+
+    label_mutate_str, entry_mutate_str = setup_input_field("Mutation Rate (float 0.00 - 1.00)", "calibri 20 bold", input_frame, mutation_rate)
+
+    label_elite_chance, entry_elite_chance = setup_input_field("Elite Percentage (float 0.00 - 1.00)", "calibri 20 bold", input_frame, elites_chance)
 
     label_signed, entry_signed = setup_input_field("Signed (bool)", "calibri 20 bold", input_frame, signed)
 
 ##########
 
     def evolve_generations():
+        ###### MAKE INTO ENTRY BOX !!!!!!!
+        #mutation_chance, mutation_rate = (0.8, 0.2)
+        #hidden_layers = [64, 32]
 
         try:
             assert int(bits_per_operand.get()) >= 1
             assert int(num_of_tests.get()) >= 1
             bool(signed.get())
             assert int(population_size.get()) >= 1
-            assert float(elites_chance.get()) > 0
+            
+            #DRY
+            assert float(mutation_chance.get()) > 0
+            assert 0< mutation_chance.get() <= 1.0
+            #DRY
+            assert float(mutation_rate.get()) > 0
             assert 0< elites_chance.get() <= 1.0
+            #DRY
+            assert float(mutation_rate.get()) > 0
+            assert 0< elites_chance.get() <= 1.0
+
+            # Check hidden layer list format
+            hidden_layers = []
+            
+            check_list_str = layers_sizes.get()
+            check_list = check_list_str.split(",")
+            
+
+            for layer in check_list:
+                layer_val = int(layer)
+                if layer_val <= 0:
+                    raise ValueError
+                hidden_layers.append(layer_val)
+
+                
         except (ValueError, AssertionError):
             print("\n\nInvalid Input Fields")
         else:
@@ -273,17 +320,17 @@ def main():
             input_bit_size = 2 * bits_per_operand.get()
             output_bit_size = bits_per_operand.get() + 1
 
-            layer_sizes = [input_bit_size, 64, 32, output_bit_size]
+            hidden_layer_sizes = [input_bit_size] + hidden_layers + [output_bit_size]
             test_data = generate_test_data(bits_per_operand.get(), num_of_tests.get(), signed.get())
 
             population = Population(bits_per_operand.get(),
                                     signed.get(),
                                     population_size.get(),
-                                    layer_sizes,
+                                    hidden_layer_sizes,
                                     elites_chance.get(),
                                     )
             
-            population.evolve(generations.get(), test_data, True)
+            population.evolve(generations.get(), test_data, mutation_chance.get(), mutation_rate.get(), True)
 
             print("End")
 
@@ -302,6 +349,8 @@ def main():
 
     packer((label_gens, entry_gens), (label_pop, entry_pop),
            (label_bits, entry_bits), (label_tests, entry_tests),
+           (label_layers, entry_layers),
+           (label_mutate_chance, entry_mutate_chance), (label_mutate_str, entry_mutate_str),
            (label_elite_chance, entry_elite_chance), (label_signed, entry_signed))
 
     button_gen.pack()
@@ -312,9 +361,16 @@ def main():
 #####################################################################################################################
 
 def packer(*widgets):
+    _ = 0
     for widget in widgets:
-        widget[0].pack()
-        widget[1].pack(padx = 20, pady = 20)
+        if _ % 2 == 0:
+            widget[0].pack()
+            widget[1].pack(pady = 3)
+        else:
+            widget[0].pack()
+            widget[1].pack(pady = 3)
+
+        _+=1
 
 
 def setup_input_field(name, _font, _master, _text_variable):
@@ -332,17 +388,31 @@ def generate_test_data(bits_per_operand: int, num_of_tests: int, signed: bool):
     
     output_bits = bits_per_operand + 1 
 
-    max = 2 ** (bits_per_operand - signed) - 1
-    min = signed * (-max)
+    _max = 2 ** (bits_per_operand - signed) - 1
+    _min = signed * (-_max)
 
-    for _ in range(num_of_tests):
-        operand_a = np.random.randint(min, max + 1)
-        operand_b = np.random.randint(min, max + 1)
+    questions = min(num_of_tests, (2 ** (bits_per_operand * 2)))
+
+    _ = 0
+    while _ < questions:
+        operand_a = np.random.randint(_min, _max + 1)
+        operand_b = np.random.randint(_min, _max + 1)
         result = operand_a + operand_b
 
-        test_data.append([bin_format(operand_a, bits_per_operand, signed),
+        question = [bin_format(operand_a, bits_per_operand, signed),
                           bin_format(operand_b, bits_per_operand, signed),
-                          bin_format(result, output_bits, signed)])
+                          bin_format(result, output_bits, signed)]
+
+        unique = True
+        for existing_question in test_data:
+            if (question[0] == existing_question[0]).all():
+                if (question[1] == existing_question[1]).all():
+                    unique = False
+                    break
+        
+        if unique:
+            test_data.append(question)
+            _ += 1
 
     return test_data
 
@@ -385,7 +455,7 @@ def vectorised_rounded_sigmoid(x):
     return np.vectorize(rounded_sigmoid)(x)
 
 def mutate(x, chance, strength):
-    if np.random.uniform(0, 1) <= chance:
+    if np.random.uniform(0, chance) <= chance:
         delta = np.random.uniform(-strength, strength)
     else:
         delta = 0
