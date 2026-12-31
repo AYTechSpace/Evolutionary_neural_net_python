@@ -32,3 +32,4 @@ def test_rounded_sigmoid():
 def test_mutate():
     assert (2 > mutate(1, 1, 1) > 0)
     assert (mutate(1, 1, 1) != 1)
+    

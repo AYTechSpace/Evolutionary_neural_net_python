@@ -248,13 +248,13 @@ def main():
     layers_sizes: str = tk.StringVar()
     num_of_tests: int = tk.IntVar()
 
-    #####################################################################################################################
+    #----------------------------------------------------------------------------------------------------------------#
     header  = tk.Label(master = window, text = "Enter Neural Network Population Parameters", font = "Calibri 42 bold")
 
     # Create Input Frame
     input_frame = ttk.Frame(master = window)
 
-    #Create entry boxes and labels
+    # Create entry boxes and labels
     label_gens, entry_gens = setup_input_field("Generations (int)", "calibri 20 bold", input_frame, generations)
     
     label_pop, entry_pop = setup_input_field("Population Size (int)", "calibri 20 bold", input_frame, population_size)
@@ -267,34 +267,40 @@ def main():
 
     label_mutate_chance, entry_mutate_chance = setup_input_field("Mutation Chance (float 0.00 - 1.00)", "calibri 20 bold", input_frame, mutation_chance)
 
-    label_mutate_str, entry_mutate_str = setup_input_field("Mutation Rate (float 0.00 - 1.00)", "calibri 20 bold", input_frame, mutation_rate)
+    label_mutate_str, entry_mutate_str = setup_input_field("Mutation Rate (float 0.00+)", "calibri 20 bold", input_frame, mutation_rate)
 
     label_elite_chance, entry_elite_chance = setup_input_field("Elite Percentage (float 0.00 - 1.00)", "calibri 20 bold", input_frame, elites_chance)
 
     label_signed, entry_signed = setup_input_field("Signed (bool)", "calibri 20 bold", input_frame, signed)
 
-##########
+
 
     def evolve_generations():
-        ###### MAKE INTO ENTRY BOX !!!!!!!
-        #mutation_chance, mutation_rate = (0.8, 0.2)
-        #hidden_layers = [64, 32]
+
+    
+        #decimal_inputs = [
+        #    bits_per_operand.get(), signed.get(), generations.get(),
+        #    population_size.get(), elites_chance.get(), mutation_chance.get(),
+        #    mutation_rate.get, num_of_tests.get()
+        #]
+
 
         try:
+
             assert int(bits_per_operand.get()) >= 1
             assert int(num_of_tests.get()) >= 1
             bool(signed.get())
             assert int(population_size.get()) >= 1
             
-            #DRY
             assert float(mutation_chance.get()) > 0
-            assert 0< mutation_chance.get() <= 1.0
-            #DRY
+            assert 0 < mutation_chance.get() <= 1.0
             assert float(mutation_rate.get()) > 0
-            assert 0< elites_chance.get() <= 1.0
-            #DRY
-            assert float(mutation_rate.get()) > 0
-            assert 0< elites_chance.get() <= 1.0
+            assert 0 < elites_chance.get() <= 1.0
+
+            assert (elites_chance.get() * population_size.get()) >= 1.0
+            assert ((bits_per_operand.get() == 1) & (signed.get() == 1) == False)
+
+
 
             # Check hidden layer list format
             hidden_layers = []
@@ -309,9 +315,11 @@ def main():
                     raise ValueError
                 hidden_layers.append(layer_val)
 
-                
-        except (ValueError, AssertionError):
+            
+
+        except (ValueError, AssertionError, tk.TclError):
             print("\n\nInvalid Input Fields")
+        
         else:
 
             print("Start")
@@ -374,13 +382,17 @@ def packer(*widgets):
 
 
 def setup_input_field(name, _font, _master, _text_variable):
-    label = ttk.Label(master = _master,
-                           text = name,
-                           font = _font)
-    entry = ttk.Entry(master = _master,
-                           textvariable = _text_variable)
-    
-    return label, entry
+
+    try:
+        label = ttk.Label(master = _master,
+                            text = name,
+                            font = _font)
+        entry = ttk.Entry(master = _master,
+                            textvariable = _text_variable)
+    except (ttk.TclError):
+        print("\n\nInvalid Input Fields (String input where decimal values should be)")
+    else:
+        return label, entry
 
 def generate_test_data(bits_per_operand: int, num_of_tests: int, signed: bool):
     
@@ -391,7 +403,7 @@ def generate_test_data(bits_per_operand: int, num_of_tests: int, signed: bool):
     _max = 2 ** (bits_per_operand - signed) - 1
     _min = signed * (-_max)
 
-    questions = min(num_of_tests, (2 ** (bits_per_operand * 2)))
+    questions = min(num_of_tests, (2**(bits_per_operand) - 1)**2)
 
     _ = 0
     while _ < questions:

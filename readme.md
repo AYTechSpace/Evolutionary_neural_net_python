@@ -96,3 +96,46 @@ Followed by the number population size, followed by the testing size, i.e. all t
 Which is why I made it a priority to make those aspects of the program variable by the user
 
 
+
+
+
+current bugs:
+
+Low population sizes and certain elite percentages cause:
+
+Start
+Exception in Tkinter callback
+Traceback (most recent call last):
+  File "C:\Users\AdamC\pyver\py312\Lib\tkinter\__init__.py", line 1968, in __call__
+    return self.func(*args)
+           ^^^^^^^^^^^^^^^^
+  File "c:\Users\AdamC\Desktop\Programming\Python Work\CS50p_final_python_project\project.py", line 326, in evolve_generations
+    population = Population(bits_per_operand.get(),
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "c:\Users\AdamC\Desktop\Programming\Python Work\CS50p_final_python_project\project.py", line 18, in __init__
+    self.species_size: int = self.dregs_size // self.elite_size         # Species = 9
+                             ~~~~~~~~~~~~~~~~^^~~~~~~~~~~~~~~~~
+ZeroDivisionError: integer division or modulo by zero
+Start
+Exception in Tkinter callback
+Traceback (most recent call last):
+  File "C:\Users\AdamC\pyver\py312\Lib\tkinter\__init__.py", line 1968, in __call__
+    return self.func(*args)
+           ^^^^^^^^^^^^^^^^
+
+I can have a mutation rate greater than 1
+
+At most: 2^(n * 2)
+Those with 0:
+	- -0 + operand_b (2^n cases)
+	- operand_a + -0 (2^n cases)
+	- subtract one, as 0 + 0 is double counted
+
+At most - Those with 0 =
+	= 2^(2n) - 2(2^n) + 1 # Let 2^n = x
+	= x^2 - 2x + 1
+	= (x - 1)(x - 1)
+	= (2^n - 1)^2
+
+
+SHOW GENERATE TEST DATA proof
